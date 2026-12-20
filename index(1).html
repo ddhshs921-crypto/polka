@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Моя полка — библиотека книг и ссылок</title>
+<meta name="claude:search" content="Личная библиотека книг и ссылок в стиле библиотеки Steam. Можно загружать EPUB, PDF, FB2 (обложка, название и автор подтягиваются сами) или сохранять ссылки, раскладывать по спискам, искать и сортировать. Тёмный интерфейс с сеткой обложек.">
+<style>
+:root{--bg:#171a21;--side:#1b2838;--panel:#222d3d;--line:#2f3d52;--tx:#dbe2ea;--mut:#8b9bb0;--acc:#66c0f4;--acc2:#2a7bb0;--bad:#e5635a;--cw:170px;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{display:flex;gap:12px;align-items:center;padding:10px 16px;background:linear-gradient(#1f2b3d,#1b2838);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.logo{font-weight:700;letter-spacing:.04em;font-size:16px;color:#fff;white-space:nowrap}
+.logo b{color:var(--acc)}
+.search{flex:1;min-width:160px;max-width:420px;position:relative}
+.search input{width:100%}
+input,select,button,textarea{font:inherit;color:inherit}
+input[type=text],input[type=search],input:not([type]),select{background:#101722;border:1px solid var(--line);border-radius:4px;padding:7px 10px;outline:none}
+input:focus,select:focus{border-color:var(--acc)}
+button{cursor:pointer;border:0;border-radius:4px;padding:8px 14px;background:var(--panel);border:1px solid var(--line)}
+button:hover{border-color:var(--acc)}
+button.pri{background:linear-gradient(#4aa3d6,#2a7bb0);border-color:#2a7bb0;color:#fff;font-weight:600}
+button.pri:hover{filter:brightness(1.1)}
+button.dng{color:var(--bad)}
+.tools{display:flex;gap:10px;align-items:center;margin-left:auto;flex-wrap:wrap}
+.tools label{color:var(--mut);font-size:12px;display:flex;gap:6px;align-items:center}
+input[type=range]{accent-color:var(--acc);width:90px}
+</style>
+<header>
+  <div class="logo">МОЯ <b>ПОЛКА</b></div>
+  <div class="search"><input id="q" type="search" placeholder="Поиск по названию и автору…" autocomplete="off"></div>
+  <div class="tools">
+    <label>Сортировка
+      <select id="sort"><option value="added">Недавно добавленные</option><option value="title">По названию А–Я</option><option value="author">По автору</option></select>
+    </label>
+    <label>Размер <input id="size" type="range" min="110" max="260" value="170"></label>
+    <button class="pri" id="addBtn">+ Добавить</button>
+  </div>
+</header>
+
+<style>
+.wrap{flex:1;display:grid;grid-template-columns:220px 1fr;min-height:0}
+aside{background:var(--side);border-right:1px solid var(--line);overflow:auto;padding:12px 8px}
+aside h4{margin:14px 10px 6px;font-size:11px;letter-spacing:.1em;color:var(--mut);font-weight:600}
+.nav{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:4px;cursor:pointer;color:#c3ced9;user-select:none}
+.nav:hover{background:#25364d}
+.nav.on{background:#2f4a68;color:#fff}
+.nav .n{margin-left:auto;color:var(--mut);font-size:12px}
+.nav .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nav .ic{opacity:0;font-size:12px;padding:0 3px;color:var(--mut)}
+.nav:hover .ic{opacity:1}
+.nav .ic:hover{color:var(--acc)}
+.nav.new{color:var(--acc)}
+main{overflow:auto;padding:18px 20px 40px;position:relative}
+.ttl{display:flex;align-items:baseline;gap:10px;margin:0 0 14px}
+.ttl h2{margin:0;font-size:18px;font-weight:600}
+.ttl span{color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--cw),1fr));gap:18px 16px}
+.card{cursor:pointer;position:relative;min-width:0}
+.cov{aspect-ratio:2/3;border-radius:4px;overflow:hidden;position:relative;background:#101722;box-shadow:0 2px 8px #0008;transition:transform .15s,box-shadow .15s}
+.card:hover .cov{transform:translateY(-4px) scale(1.03);box-shadow:0 8px 22px #000a,0 0 0 2px var(--acc)}
+.cov img{width:100%;height:100%;object-fit:cover;display:block}
+.ph{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:12px;font-weight:700;line-height:1.15;color:#fff;text-shadow:0 1px 3px #0009;word-break:break-word;overflow:hidden}
+.ph small{font-weight:400;opacity:.85;margin-top:6px;font-size:.75em}
+.badge{position:absolute;top:6px;left:6px;background:#000a;color:#cfe8f7;font-size:10px;letter-spacing:.06em;padding:2px 6px;border-radius:3px;font-weight:600}
+.go{position:absolute;top:6px;right:6px;background:var(--acc2);color:#fff;border-radius:50%;width:28px;height:28px;display:none;align-items:center;justify-content:center;text-decoration:none;font-size:14px}
+.card:hover .go{display:flex}
+.cap{margin-top:7px;font-size:12.5px;color:#c3ced9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cap2{font-size:11.5px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.empty{margin:12vh auto 0;max-width:420px;text-align:center;color:var(--mut)}
+.empty .big{font-size:42px;margin-bottom:8px}
+.drop{position:fixed;inset:0;background:#0c1118cc;border:3px dashed var(--acc);display:none;align-items:center;justify-content:center;font-size:22px;color:var(--acc);z-index:50;pointer-events:none}
+.drop.on{display:flex}
+@media (max-width:760px){.wrap{grid-template-columns:1fr;grid-template-rows:auto 1fr}aside{display:flex;gap:4px;overflow-x:auto;padding:6px;border-right:0;border-bottom:1px solid var(--line)}aside h4{display:none}.nav{white-space:nowrap}.nav .ic{display:none}.tools{margin-left:0;width:100%}}
+</style>
+<div class="wrap">
+  <aside id="side"></aside>
+  <main id="main">
+    <div class="ttl"><h2 id="h2"></h2><span id="cnt"></span></div>
+    <div class="grid" id="grid"></div>
+    <div class="empty" id="empty" hidden>
+      <div class="big">📚</div>
+      <div id="emptyTx">Здесь пока пусто.</div>
+      <p>Перетащи сюда файл книги (EPUB, PDF, FB2) или нажми «Добавить» — можно и сохранить ссылку.</p>
+    </div>
+  </main>
+</div>
+<input type="file" id="impIn" accept=".zip" hidden>
+<div class="drop" id="drop">Отпусти файлы, чтобы добавить в библиотеку</div>
+
+<style>
+.ov{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;z-index:40;padding:16px}
+.ov[hidden]{display:none}
+.dlg{background:var(--side);border:1px solid var(--line);border-radius:8px;width:min(720px,100%);max-height:92vh;overflow:auto;box-shadow:0 20px 60px #000c}
+.dlg.sm{width:min(420px,100%)}
+.dh{display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);font-weight:600}
+.dh .x{margin-left:auto;background:none;border:0;font-size:18px;color:var(--mut);padding:2px 8px}
+.db{padding:16px}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tabs button.on{background:var(--acc2);border-color:var(--acc2);color:#fff}
+.zone{border:2px dashed var(--line);border-radius:8px;padding:28px 12px;text-align:center;color:var(--mut)}
+.zone button{margin-top:10px}
+.f{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.f label{font-size:12px;color:var(--mut)}
+.f input,.f select{width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.det{display:grid;grid-template-columns:200px 1fr;gap:18px}
+.det .cov{box-shadow:0 4px 16px #000a}
+.det .cb{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.det .cb button{font-size:12.5px;padding:6px 8px}
+.meta{color:var(--mut);font-size:12px;margin-top:4px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#0f1722;border:1px solid var(--acc2);padding:9px 16px;border-radius:6px;z-index:60;max-width:90vw}
+@media (max-width:560px){.det{grid-template-columns:1fr}.det>div:first-child{max-width:200px}}
+</style>
+
+<div class="ov" id="ovAdd" hidden>
+  <div class="dlg"><div class="dh">Добавить в библиотеку<button class="x" data-close>✕</button></div>
+  <div class="db">
+    <div class="tabs"><button id="tabF" class="on">📖 Книга (файл)</button><button id="tabL">🔗 Ссылка</button></div>
+    <div id="paneF">
+      <div class="zone">Перетащи файлы сюда или выбери<br>
+        <button class="pri" id="pick">Выбрать файлы</button>
+        <input type="file" id="fileIn" multiple hidden>
+        <div class="meta">EPUB, PDF, FB2 — обложка, название и автор определятся сами. Остальные форматы тоже можно, обложку поставишь вручную.</div>
+      </div>
+    </div>
+    <div id="paneL" hidden>
+      <div class="f"><label>Ссылка</label><input id="lUrl" placeholder="https://…"></div>
+      <div class="f"><label>Название (необязательно)</label><input id="lTitle" placeholder="Подставится по адресу сайта"></div>
+      <div class="f"><label>Список</label><select id="lList"></select></div>
+      <button class="pri" id="lSave">Сохранить ссылку</button>
+      <div class="meta">Обложку для ссылки можно загрузить после сохранения — открой карточку.</div>
+    </div>
+  </div></div>
+</div>
+
+<div class="ov" id="ovDet" hidden>
+  <div class="dlg"><div class="dh"><span id="dT">Карточка</span><button class="x" data-close>✕</button></div>
+  <div class="db"><div class="det">
+    <div>
+      <div class="cov" id="dCov"></div>
+      <div class="cb">
+        <button id="dCovUp">🖼 Загрузить свою обложку</button>
+        <button id="dCovAuto">✨ Взять обложку из файла</button>
+        <button id="dCovDel">Убрать обложку</button>
+        <input type="file" id="covIn" accept="image/*" hidden>
+      </div>
+    </div>
+    <div>
+      <div class="f"><label>Название</label><input id="dTitle"></div>
+      <div class="f"><label id="dALbl">Автор</label><input id="dAuthor"></div>
+      <div class="f" id="dUrlF"><label>Ссылка</label><input id="dUrl"></div>
+      <div class="f"><label>Список</label><select id="dList"></select></div>
+      <div class="meta" id="dMeta"></div>
+      <div class="row">
+        <button class="pri" id="dOpen"></button>
+        <button id="dSave">Сохранить</button>
+        <button class="dng" id="dDel">Удалить</button>
+      </div>
+    </div>
+  </div></div></div>
+</div>
+
+<div class="ov" id="ovAsk" hidden>
+  <div class="dlg sm"><div class="dh"><span id="aT"></span><button class="x" data-close>✕</button></div>
+  <div class="db"><div class="f"><input id="aIn"></div><div class="row"><button class="pri" id="aOk">OK</button><button data-close>Отмена</button></div></div></div>
+</div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+function h(tag,props={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(props)){if(k==='class')e.className=v;else if(k==='text')e.textContent=v;else if(k==='on'){for(const[ev,fn]of Object.entries(v))e.addEventListener(ev,fn)}else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const kid of kids.flat())if(kid!=null)e.append(kid);return e}
+function toast(t,ms=3200){const e=h('div',{class:'toast',text:t});document.body.append(e);setTimeout(()=>e.remove(),ms)}
+
+/* ---------- хранилище (IndexedDB, с запасным вариантом в памяти) ---------- */
+let db=null;const mem={items:new Map(),meta:new Map()};
+function openDB(){return new Promise((res,rej)=>{try{const r=indexedDB.open('moya-polka',1);r.onupgradeneeded=()=>{r.result.createObjectStore('items',{keyPath:'id'});r.result.createObjectStore('meta')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}catch(e){rej(e)}})}
+function run(store,mode,fn){return new Promise((res,rej)=>{const t=db.transaction(store,mode);const r=fn(t.objectStore(store));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
+const store={
+  async all(){return db?run('items','readonly',s=>s.getAll()):[...mem.items.values()]},
+  async put(it){if(db)return run('items','readwrite',s=>s.put(it));mem.items.set(it.id,it)},
+  async del(id){if(db)return run('items','readwrite',s=>s.delete(id));mem.items.delete(id)},
+  async getMeta(k){return db?run('meta','readonly',s=>s.get(k)):mem.meta.get(k)},
+  async setMeta(k,v){if(db)return run('meta','readwrite',s=>s.put(v,k));mem.meta.set(k,v)}
+};
+
+/* ---------- состояние ---------- */
+let items=[],lists=[],view='all',query='',sortBy='added',cur=null,downloads=null;
+const urls=new Map();
+function coverUrl(it){if(!it.cover)return null;let u=urls.get(it.id);if(u&&u.blob===it.cover)return u.url;if(u)URL.revokeObjectURL(u.url);const url=URL.createObjectURL(it.cover);urls.set(it.id,{blob:it.cover,url});return url}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const saveLists=()=>store.setMeta('lists',lists).catch(()=>{});
+const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return ''}};
+function hue(s){let x=0;for(const c of s)x=(x*31+c.charCodeAt(0))%360;return x}
+
+/* ---------- обложки и метаданные ---------- */
+async function toCover(src){
+  try{
+    const bmp=src instanceof Blob?await createImageBitmap(src):src;
+    const s=Math.min(1,480/bmp.width),c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(bmp.width*s));c.height=Math.max(1,Math.round(bmp.height*s));
+    c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+  }catch{return null}
+}
+const xml=t=>new DOMParser().parseFromString(t,'application/xml');
+const tag=(n,name)=>n.getElementsByTagNameNS('*',name);
+const nice=n=>n.replace(/\.[^.]+$/,'').replace(/[_]+/g,' ').replace(/\s+/g,' ').trim();
+function resolve(base,href){const out=[];for(const p of (base+decodeURIComponent(href.split('#')[0])).split('/')){if(p==='..')out.pop();else if(p&&p!=='.')out.push(p)}return out.join('/')}
+let jszipP=null;
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('load '+src));document.head.append(s)})}
+const getZip=()=>jszipP||(jszipP=loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js').then(()=>window.JSZip));
+let pdfP=null;
+const getPdf=()=>pdfP||(pdfP=loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js').then(()=>{window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';return window.pdfjsLib}));
+
+async function readEpub(file){
+  const JSZip=await getZip(),zip=await JSZip.loadAsync(file);
+  const cont=xml(await zip.file('META-INF/container.xml').async('string'));
+  const opfPath=tag(cont,'rootfile')[0].getAttribute('full-path');
+  const opf=xml(await zip.file(opfPath).async('string'));
+  const dir=opfPath.includes('/')?opfPath.slice(0,opfPath.lastIndexOf('/')+1):'';
+  const title=(tag(opf,'title')[0]?.textContent||'').trim();
+  const author=[...tag(opf,'creator')].map(x=>x.textContent.trim()).filter(Boolean).join(', ');
+  const man=[...tag(opf,'item')];
+  let item=null;
+  const meta=[...tag(opf,'meta')].find(m=>m.getAttribute('name')==='cover');
+  if(meta){const id=meta.getAttribute('content');item=man.find(i=>i.getAttribute('id')===id)}
+  if(!item)item=man.find(i=>(i.getAttribute('properties')||'').includes('cover-image'));
+  const isImg=i=>(i.getAttribute('media-type')||'').startsWith('image/');
+  if(!item||!isImg(item))item=man.find(i=>isImg(i)&&/cover/i.test((i.getAttribute('id')||'')+(i.getAttribute('href')||'')));
+  let cover=null;
+  if(item){const f=zip.file(resolve(dir,item.getAttribute('href')));if(f)cover=await toCover(await f.async('blob'))}
+  return{title,author,cover};
+}
+async function readFb2(file){
+  let buf=await file.arrayBuffer();
+  if(/\.zip$/i.test(file.name)||new Uint8Array(buf.slice(0,2)).join()==='80,75'){
+    const JSZip=await getZip(),zip=await JSZip.loadAsync(buf);
+    const f=Object.values(zip.files).find(x=>/\.fb2$/i.test(x.name));if(!f)return{};buf=await f.async('arraybuffer');
+  }
+  const head=new TextDecoder('latin1').decode(buf.slice(0,200));
+  const enc=(head.match(/encoding=["']([^"']+)/)||[])[1]||'utf-8';
+  let text;try{text=new TextDecoder(enc).decode(buf)}catch{text=new TextDecoder('utf-8').decode(buf)}
+  const d=xml(text),ti=tag(d,'title-info')[0];if(!ti)return{};
+  const title=(tag(ti,'book-title')[0]?.textContent||'').trim();
+  const a=tag(ti,'author')[0];
+  const author=a?['first-name','middle-name','last-name'].map(n=>tag(a,n)[0]?.textContent.trim()).filter(Boolean).join(' '):'';
+  let cover=null;const img=tag(tag(ti,'coverpage')[0]||ti,'image')[0];
+  if(img){const attr=[...img.attributes].find(x=>/href$/.test(x.name));
+    if(attr){const id=attr.value.replace('#','');const bin=[...tag(d,'binary')].find(b=>b.getAttribute('id')===id);
+      if(bin){const raw=atob(bin.textContent.replace(/\s+/g,''));const arr=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)arr[i]=raw.charCodeAt(i);cover=await toCover(new Blob([arr],{type:bin.getAttribute('content-type')||'image/jpeg'}))}}}
+  return{title,author,cover};
+}
+async function readPdf(file){
+  const lib=await getPdf(),pdf=await lib.getDocument({data:await file.arrayBuffer()}).promise;
+  let title='',author='';
+  try{const m=await pdf.getMetadata();title=(m.info?.Title||'').trim();author=(m.info?.Author||'').trim()}catch{}
+  const page=await pdf.getPage(1),v0=page.getViewport({scale:1}),vp=page.getViewport({scale:480/v0.width});
+  const c=document.createElement('canvas');c.width=Math.round(vp.width);c.height=Math.round(vp.height);
+  await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+  const cover=await toCover(c);
+  if(/^(untitled|microsoft word|.*\.(docx?|indd|tex)$)/i.test(title))title='';
+  return{title,author,cover};
+}
+async function extract(file){
+  const n=file.name.toLowerCase();
+  try{
+    if(n.endsWith('.epub'))return await readEpub(file);
+    if(n.endsWith('.fb2')||n.endsWith('.fb2.zip'))return await readFb2(file);
+    if(n.endsWith('.pdf'))return await readPdf(file);
+  }catch(e){console.warn('extract failed',e)}
+  return{};
+}
+
+/* ---------- добавление ---------- */
+async function addFiles(files){
+  files=[...files];if(!files.length)return;
+  closeAll();
+  const target=lists.some(l=>l.id===view)?view:null;
+  let i=0;
+  for(const f of files){
+    i++;toast(`Обрабатываю ${i}/${files.length}: ${f.name}`,6000);
+    const m=await extract(f);
+    const it={id:uid(),type:'book',title:m.title||nice(f.name),author:m.author||'',list:target,added:Date.now(),file:f,fileName:f.name,size:f.size,cover:m.cover||null,autoCover:!!m.cover};
+    try{await store.put(it)}catch(e){toast('Не удалось сохранить «'+f.name+'»: '+(e&&e.name==='QuotaExceededError'?'нет места в браузере':'ошибка хранилища'),5000);continue}
+    items.push(it);render();
+  }
+  toast(files.length>1?`Добавлено: ${files.length}`:'Книга добавлена');
+}
+function normUrl(s){s=(s||'').trim();if(!s)return null;if(!/^[a-z][a-z0-9+.-]*:\/\//i.test(s))s='https://'+s;try{const u=new URL(s);return /^https?:$/.test(u.protocol)?u.href:null}catch{return null}}
+function guessTitle(u){try{const x=new URL(u);const last=decodeURIComponent(x.pathname.split('/').filter(Boolean).pop()||'');return nice(last)&&last.length>3&&!/^\d+$/.test(last)?`${host(u)} — ${nice(last)}`:host(u)}catch{return u}}
+async function addLink(){
+  const u=normUrl($('#lUrl').value);if(!u){toast('Проверь ссылку — не похоже на адрес сайта');return}
+  const it={id:uid(),type:'link',title:$('#lTitle').value.trim()||guessTitle(u),author:'',url:u,list:$('#lList').value||null,added:Date.now(),cover:null};
+  await store.put(it).catch(()=>{});items.push(it);closeAll();render();toast('Ссылка сохранена');
+}
+
+/* ---------- отрисовка ---------- */
+function visible(){
+  const q=query.trim().toLowerCase();
+  let r=items.filter(it=>{
+    if(view==='books'&&it.type!=='book')return false;
+    if(view==='links'&&it.type!=='link')return false;
+    if(view==='none'&&it.list)return false;
+    if(lists.some(l=>l.id===view)&&it.list!==view)return false;
+    if(q&&!((it.title||'')+' '+(it.author||'')+' '+host(it.url||'')).toLowerCase().includes(q))return false;
+    return true});
+  const cmp={added:(a,b)=>b.added-a.added,title:(a,b)=>(a.title||'').localeCompare(b.title||'','ru'),author:(a,b)=>(a.author||host(a.url||'')||'я').localeCompare(b.author||host(b.url||'')||'я','ru')}[sortBy];
+  return r.sort(cmp);
+}
+function coverEl(it){
+  const box=h('div',{class:'cov'});const u=coverUrl(it);
+  if(u)box.append(h('img',{src:u,alt:'',loading:'lazy'}));
+  else{const t=it.title||'Без названия';const ph=h('div',{class:'ph'},h('span',{text:t.length>70?t.slice(0,68)+'…':t}),it.type==='link'?h('small',{text:host(it.url)}):(it.author?h('small',{text:it.author}):null));
+    ph.style.background=`linear-gradient(160deg,hsl(${hue(t)} 45% 38%),hsl(${(hue(t)+40)%360} 50% 18%))`;box.append(ph)}
+  const ext=it.type==='link'?'ССЫЛКА':((it.fileName||'').split('.').pop()||'').toUpperCase().slice(0,5);
+  if(ext)box.append(h('div',{class:'badge',text:ext}));
+  return box;
+}
+function render(){
+  renderSide();
+  const list=visible(),grid=$('#grid');grid.replaceChildren();
+  const names={all:'Вся библиотека',books:'Книги',links:'Ссылки',none:'Без списка'};
+  $('#h2').textContent=names[view]||lists.find(l=>l.id===view)?.name||'Библиотека';
+  $('#cnt').textContent=list.length+' шт.';
+  for(const it of list){
+    const card=h('div',{class:'card',on:{click:()=>openDet(it.id)}},coverEl(it),
+      h('div',{class:'cap',text:it.title||'Без названия',title:it.title||''}),
+      h('div',{class:'cap2',text:it.type==='link'?host(it.url):(it.author||' ')}));
+    if(it.type==='link')card.querySelector('.cov').append(h('a',{class:'go',href:it.url,target:'_blank',rel:'noopener noreferrer',title:'Перейти по ссылке',text:'↗',on:{click:e=>e.stopPropagation()}}));
+    grid.append(card);
+  }
+  const em=!list.length;$('#empty').hidden=!em;
+  $('#emptyTx').textContent=items.length&&em?'Ничего не найдено в этом разделе.':'Здесь пока пусто.';
+}
+function renderSide(){
+  const s=$('#side');s.replaceChildren();
+  const nav=(id,label,n,extra)=>h('div',{class:'nav'+(view===id?' on':''),on:{click:()=>{view=id;render()}}},h('span',{class:'nm',text:label}),extra,h('span',{class:'n',text:String(n)}));
+  s.append(nav('all','📚 Вся библиотека',items.length),nav('books','📖 Книги',items.filter(i=>i.type==='book').length),nav('links','🔗 Ссылки',items.filter(i=>i.type==='link').length));
+  s.append(h('h4',{text:'МОИ СПИСКИ'}));
+  for(const l of lists){
+    const ren=h('span',{class:'ic',title:'Переименовать',text:'✎',on:{click:async e=>{e.stopPropagation();const v=await ask('Переименовать список',l.name);if(v){l.name=v;saveLists();render()}}}});
+    const del=h('span',{class:'ic',title:'Удалить список (книги останутся)',text:'✕',on:{click:async e=>{e.stopPropagation();if(!confirmDel(del))return;for(const it of items)if(it.list===l.id){it.list=null;store.put(it)}lists=lists.filter(x=>x.id!==l.id);if(view===l.id)view='all';saveLists();render()}}});
+    s.append(nav(l.id,'📁 '+l.name,items.filter(i=>i.list===l.id).length,[ren,del]));
+  }
+  s.append(nav('none','Без списка',items.filter(i=>!i.list).length));
+  s.append(h('div',{class:'nav new',on:{click:async()=>{const v=await ask('Новый список','');if(v){const l={id:uid(),name:v};lists.push(l);saveLists();view=l.id;render()}}}},h('span',{text:'+ Новый список'})));
+  s.append(h('h4',{text:'РЕЗЕРВНАЯ КОПИЯ'}),
+    h('div',{class:'nav',title:'Сохранить всю библиотеку одним файлом',on:{click:exportLib}},h('span',{class:'nm',text:'⬇ Экспорт'})),
+    h('div',{class:'nav',title:'Загрузить библиотеку из файла копии',on:{click:()=>$('#impIn').click()}},h('span',{class:'nm',text:'⬆ Импорт'})));
+}
+
+/* ---------- экспорт / импорт ---------- */
+async function exportLib(){
+  if(!items.length&&!lists.length){toast('Библиотека пуста — экспортировать нечего');return}
+  toast('Собираю архив…',8000);
+  try{
+    const JSZip=await getZip(),zip=new JSZip(),man={app:'moya-polka',v:1,lists,items:[]};
+    for(const it of items){
+      const m={id:it.id,type:it.type,title:it.title,author:it.author,url:it.url,list:it.list,added:it.added,fileName:it.fileName,size:it.size,autoCover:it.autoCover};
+      if(it.file)zip.file('files/'+it.id,it.file);
+      if(it.cover)zip.file('covers/'+it.id+'.jpg',it.cover);
+      m.hasFile=!!it.file;m.hasCover=!!it.cover;man.items.push(m);
+    }
+    zip.file('library.json',JSON.stringify(man));
+    const blob=await zip.generateAsync({type:'blob',compression:'STORE'});
+    const d=new Date(),p=n=>String(n).padStart(2,'0');
+    await saveFile(`moya-polka-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}.zip`,blob);
+    toast('Копия сохранена: '+items.length+' шт.');
+  }catch(e){if(e&&e.code==='declined')return;toast('Не получилось сделать копию ('+(e&&(e.code||e.message)||'ошибка')+')',5000)}
+}
+async function importLib(file){
+  if(!file)return;toast('Читаю копию…',8000);
+  try{
+    const JSZip=await getZip(),zip=await JSZip.loadAsync(file);
+    const mf=zip.file('library.json');if(!mf)throw new Error('нет library.json');
+    const man=JSON.parse(await mf.async('string'));
+    if(man.app!=='moya-polka')throw new Error('это не копия «Моей полки»');
+    let added=0,skipped=0;
+    for(const l of man.lists||[])if(!lists.some(x=>x.id===l.id))lists.push({id:l.id,name:l.name});
+    saveLists();
+    const have=new Set(items.map(i=>i.id));
+    for(const m of man.items||[]){
+      if(have.has(m.id)){skipped++;continue}
+      const it={id:m.id,type:m.type==='link'?'link':'book',title:m.title||'',author:m.author||'',list:lists.some(l=>l.id===m.list)?m.list:null,added:m.added||Date.now(),cover:null,autoCover:!!m.autoCover};
+      if(it.type==='link'){const u=normUrl(m.url);if(!u)continue;it.url=u}
+      else{const f=zip.file('files/'+m.id);if(!f)continue;const b=await f.async('blob');it.fileName=m.fileName||'book';it.size=b.size;it.file=new File([b],it.fileName)}
+      const c=zip.file('covers/'+m.id+'.jpg');if(c)it.cover=new Blob([await c.async('arraybuffer')],{type:'image/jpeg'});
+      await store.put(it);items.push(it);added++;
+    }
+    render();toast(`Импорт готов: добавлено ${added}`+(skipped?`, уже было ${skipped}`:''),5000);
+  }catch(e){toast('Не получилось прочитать копию: '+(e&&e.message||'ошибка'),6000)}
+}
+$('#impIn').onchange=e=>{const f=e.target.files[0];e.target.value='';importLib(f)};
+function confirmDel(el){if(el.dataset.sure){return true}el.dataset.sure='1';el.textContent='точно?';setTimeout(()=>{el.dataset.sure='';el.textContent='✕'},2500);return false}
+function fillListSelect(sel,val){sel.replaceChildren(h('option',{value:'',text:'Без списка'}),...lists.map(l=>h('option',{value:l.id,text:l.name})));sel.value=val||''}
+
+/* ---------- диалоги ---------- */
+function closeAll(){document.querySelectorAll('.ov').forEach(o=>o.hidden=true);cur=null;askRes&&askRes(null);askRes=null}
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeAll));
+document.querySelectorAll('.ov').forEach(o=>o.addEventListener('mousedown',e=>{if(e.target===o)closeAll()}));
+addEventListener('keydown',e=>{if(e.key==='Escape')closeAll()});
+let askRes=null;
+function ask(title,val){return new Promise(res=>{closeAll();$('#aT').textContent=title;$('#aIn').value=val||'';$('#ovAsk').hidden=false;setTimeout(()=>$('#aIn').focus(),30);askRes=res})}
+function askDone(){const v=$('#aIn').value.trim();const r=askRes;askRes=null;$('#ovAsk').hidden=true;r&&r(v||null)}
+$('#aOk').onclick=askDone;$('#aIn').addEventListener('keydown',e=>{if(e.key==='Enter')askDone()});
+
+$('#addBtn').onclick=()=>{closeAll();fillListSelect($('#lList'),lists.some(l=>l.id===view)?view:'');$('#lUrl').value='';$('#lTitle').value='';$('#ovAdd').hidden=false};
+function tab(f){$('#paneF').hidden=!f;$('#paneL').hidden=f;$('#tabF').classList.toggle('on',f);$('#tabL').classList.toggle('on',!f);if(!f)setTimeout(()=>$('#lUrl').focus(),30)}
+$('#tabF').onclick=()=>tab(true);$('#tabL').onclick=()=>tab(false);
+$('#pick').onclick=()=>$('#fileIn').click();
+$('#fileIn').onchange=e=>{const f=[...e.target.files];e.target.value='';addFiles(f)};
+$('#lSave').onclick=addLink;$('#lUrl').addEventListener('keydown',e=>{if(e.key==='Enter')addLink()});
+
+function openDet(id){
+  const it=items.find(x=>x.id===id);if(!it)return;closeAll();cur=it;
+  const isLink=it.type==='link';
+  $('#dT').textContent=isLink?'Ссылка':'Книга';
+  $('#dTitle').value=it.title||'';$('#dAuthor').value=it.author||'';$('#dUrl').value=it.url||'';
+  $('#dALbl').textContent=isLink?'Заметка':'Автор';
+  $('#dUrlF').hidden=!isLink;$('#dCovAuto').hidden=isLink;
+  fillListSelect($('#dList'),it.list);
+  $('#dMeta').textContent=(isLink?'':`${it.fileName} · ${(it.size/1048576).toFixed(1)} МБ · `)+'добавлено '+new Date(it.added).toLocaleDateString('ru');
+  $('#dOpen').textContent=isLink?'↗ Перейти по ссылке':'⬇ Открыть / сохранить файл';
+  paintDetCover();$('#ovDet').hidden=false;
+}
+function paintDetCover(){const c=coverEl(cur);const old=$('#dCov');c.id='dCov';old.replaceWith(c)}
+async function saveDet(quiet){
+  if(!cur)return;cur.title=$('#dTitle').value.trim()||cur.title||'Без названия';cur.author=$('#dAuthor').value.trim();cur.list=$('#dList').value||null;
+  if(cur.type==='link'){const u=normUrl($('#dUrl').value);if(u)cur.url=u}
+  await store.put(cur).catch(()=>toast('Не удалось сохранить'));render();if(!quiet)toast('Сохранено');
+}
+$('#dSave').onclick=async()=>{await saveDet();closeAll()};
+$('#dOpen').onclick=async()=>{
+  if(!cur)return;
+  if(cur.type==='link'){const u=normUrl($('#dUrl').value)||cur.url;await saveDet(true);const a=h('a',{href:u,target:'_blank',rel:'noopener noreferrer'});document.body.append(a);a.click();a.remove();return}
+  const ok=!downloads||/\.(epub|pdf|zip|txt)$/i.test(cur.fileName);
+  try{await saveFile(ok?cur.fileName:cur.fileName+'.txt',cur.file);if(!ok)toast('Убери «.txt» в конце имени файла — это просто обход ограничения',6000)}
+  catch(e){if(e&&e.code!=='declined')toast('Не получилось сохранить файл ('+(e&&e.code||'ошибка')+')')}
+};
+$('#dDel').onclick=async()=>{if(!cur)return;if(!confirmDel($('#dDel')))return;const id=cur.id;await store.del(id).catch(()=>{});items=items.filter(x=>x.id!==id);const u=urls.get(id);if(u){URL.revokeObjectURL(u.url);urls.delete(id)}closeAll();render()};
+$('#dCovUp').onclick=()=>$('#covIn').click();
+$('#covIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!cur)return;const c=await toCover(f);if(!c){toast('Не получилось прочитать картинку');return}cur.cover=c;cur.autoCover=false;await store.put(cur).catch(()=>{});paintDetCover();render()};
+$('#dCovAuto').onclick=async()=>{if(!cur||!cur.file)return;const m=await extract(cur.file);if(!m.cover){toast('В файле не нашлось обложки — загрузи свою');return}cur.cover=m.cover;cur.autoCover=true;await store.put(cur).catch(()=>{});paintDetCover();render()};
+$('#dCovDel').onclick=async()=>{if(!cur)return;cur.cover=null;await store.put(cur).catch(()=>{});paintDetCover();render()};
+
+/* ---------- перетаскивание, поиск, сортировка ---------- */
+let dragN=0;
+addEventListener('dragenter',e=>{if([...(e.dataTransfer?.types||[])].includes('Files')){dragN++;$('#drop').classList.add('on')}});
+addEventListener('dragleave',()=>{dragN=Math.max(0,dragN-1);if(!dragN)$('#drop').classList.remove('on')});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',e=>{e.preventDefault();dragN=0;$('#drop').classList.remove('on');if(e.dataTransfer?.files?.length)addFiles(e.dataTransfer.files)});
+$('#q').oninput=e=>{query=e.target.value;render()};
+$('#sort').onchange=e=>{sortBy=e.target.value;try{localStorage.setItem('polka-sort',sortBy)}catch{}render()};
+$('#size').oninput=e=>{document.documentElement.style.setProperty('--cw',e.target.value+'px');try{localStorage.setItem('polka-size',e.target.value)}catch{}};
+try{const s=localStorage.getItem('polka-size');if(s){$('#size').value=s;document.documentElement.style.setProperty('--cw',s+'px')}const so=localStorage.getItem('polka-sort');if(so){sortBy=so;$('#sort').value=so}}catch{}
+
+/* Сохранение файла: через Claude, если он есть; на обычном сайте — обычной загрузкой */
+async function saveFile(filename,data){
+  if(downloads)return downloads.save({filename,data});
+  const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data]));
+  const a=h('a',{href:u,download:filename});document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),30000);
+}
+
+/* ---------- запуск ---------- */
+(async()=>{
+  try{db=await openDB()}catch(e){db=null;toast('Браузер не даёт сохранять данные — всё пропадёт после закрытия страницы',7000)}
+  try{items=await store.all();lists=(await store.getMeta('lists'))||[]}catch{items=[];lists=[]}
+  render();
+  try{if(window.claude?.use)downloads=await window.claude.use('downloads')}catch{}
+})();
+</script>
+</body>
+</html>
